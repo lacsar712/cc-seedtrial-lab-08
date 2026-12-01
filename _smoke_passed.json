@@ -1,0 +1,12 @@
+{
+  "label": "seedtrial-08",
+  "port": 12808,
+  "login_url": "http://127.0.0.1:12808/login",
+  "http_status": 200,
+  "checks": [
+    "含登录相关文案",
+    "含密码表单线索"
+  ],
+  "passed": true,
+  "checked_at": "2026-12-01T15:10:21+08:00"
+}
