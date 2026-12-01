@@ -16,7 +16,7 @@ export const certView = `
       <button class="btn accent" @click="postFormalCert">正式发证</button>
       <button class="btn" @click="promoteCert">升正草案</button>
     </div>
-    <p class="hint">未封存 DUS 时正式发证不得落正式行；草案可先落影子，升正后正式区才增行。</p>
+    <p class="hint">未封存 DUS 时正式发证不得落正式行；升正须先持「草案升正互斥」锁，升正同事务消草案影、只留一行正式，败方仅留争用痕。</p>
   </div>
   <table class="data-table stripe">
     <thead><tr><th>证号</th><th>季</th><th>品种</th><th>性质</th><th>结论</th><th>开立人</th></tr></thead>
@@ -24,8 +24,8 @@ export const certView = `
       <tr v-for="c in certificates" :key="c.id" :class="c.cert_kind">
         <td>{{ c.cert_no || '—' }}</td><td>{{ c.season_code }}</td><td>{{ c.variety_name }}</td>
         <td>
-          <span class="pill" :class="c.cert_kind==='formal'?'ok':(c.cert_kind==='voided'?'warn':'warn')">
-            {{ c.kind_label || (c.cert_kind==='formal'?'正式证':(c.cert_kind==='draft'?'影子草案':'已作废')) }}
+          <span class="pill" :class="c.shadow_suspect ? 'bad' : (c.cert_kind==='formal' ? 'ok' : 'warn')">
+            {{ (c.kind_label || (c.cert_kind==='formal'?'正式证':(c.cert_kind==='draft'?'影子草案':'已作废'))) + (c.shadow_suspect ? '·疑影' : '') }}
           </span>
         </td>
         <td>{{ c.conclusion }}</td><td class="muted">{{ c.created_by }}</td>

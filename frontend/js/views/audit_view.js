@@ -1,6 +1,21 @@
 export const auditView = `
 <section class="view" v-if="tab===7">
   <header class="view-head"><h2>操作审计</h2><p class="muted">动作留痕与字段变更</p></header>
+  <div class="panel">
+    <h3>证书消影闸（联查影子与正式）</h3>
+    <table class="data-table">
+      <thead><tr><th>品种</th><th>正式</th><th>草案</th><th>正式证号</th><th>消影痕</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr v-for="s in certShadows" :key="s.variety_id">
+          <td>{{ s.variety_name }}</td>
+          <td class="num">{{ s.formal_n }}</td><td class="num">{{ s.draft_n }}</td>
+          <td class="muted">{{ (s.formal_cert_nos || []).join('、') || '—' }}</td>
+          <td class="num">{{ s.purge_traces }}</td>
+          <td><span class="pill" :class="s.cleared ? 'ok' : 'bad'">{{ s.cleared ? '已消影' : '双影未消' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <div class="grid-2">
     <div class="panel">
       <h3>审计日志</h3>

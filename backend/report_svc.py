@@ -1,6 +1,8 @@
 """试验季报表：性状覆盖、DUS 进度、证书账实对照。"""
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, HTTPException
 
 from auth import AuthHeader, require_user
@@ -9,6 +11,8 @@ from models import TRAIT_CODES
 from policies import check_phenotype_coverage, dus_pillar_labels
 
 router = APIRouter(tags=["report"])
+
+SHADOW_CERT_NO = re.compile(r"-P\d+$")
 
 
 @router.get("/api/reports/season/{season_id}/coverage")
@@ -88,7 +92,8 @@ def cert_ledger(season_id: int, authorization: AuthHeader):
             """SELECT v.code AS variety_code, v.name AS variety_name,
                       SUM(CASE WHEN c.cert_kind='formal' THEN 1 ELSE 0 END) AS formal_n,
                       SUM(CASE WHEN c.cert_kind='draft' THEN 1 ELSE 0 END) AS draft_n,
-                      SUM(CASE WHEN c.cert_kind='voided' THEN 1 ELSE 0 END) AS voided_n
+                      SUM(CASE WHEN c.cert_kind='voided' THEN 1 ELSE 0 END) AS voided_n,
+                      GROUP_CONCAT(CASE WHEN c.cert_kind='formal' THEN c.cert_no END) AS formal_nos
                FROM varieties v
                JOIN trial_entries te ON te.variety_id=v.id AND te.season_id=?
                LEFT JOIN certificates c ON c.variety_id=v.id AND c.season_id=?
@@ -96,8 +101,26 @@ def cert_ledger(season_id: int, authorization: AuthHeader):
                ORDER BY v.code""",
             (season_id, season_id),
         ).fetchall()
-    items = [dict(r) for r in rows]
-    dual = [x for x in items if x["formal_n"] and x["draft_n"]]
+    items = []
+    dual = []
+    for r in rows:
+        x = dict(r)
+        nos = [n for n in (x.pop("formal_nos") or "").split(",") if n]
+        bases = [SHADOW_CERT_NO.sub("", n) for n in nos]
+        reasons = []
+        if x["formal_n"] and x["draft_n"]:
+            reasons.append("正式草案并存")
+        if x["formal_n"] > 1:
+            reasons.append("一品种多正式")
+        if len(set(bases)) != len(bases):
+            reasons.append("同号双影")
+        if any(SHADOW_CERT_NO.search(n) for n in nos):
+            reasons.append("影子证号未消")
+        x["formal_cert_nos"] = nos
+        x["shadow_reasons"] = reasons
+        items.append(x)
+        if reasons:
+            dual.append(x)
     return {"season_id": season_id, "items": items, "dual_shadow_suspects": dual}
 
 

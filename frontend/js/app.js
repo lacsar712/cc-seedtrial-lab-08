@@ -35,12 +35,13 @@ createApp({
     const locks = ref([]);
     const audits = ref([]);
     const history = ref([]);
+    const certShadows = ref([]);
     const seasonBoard = ref(null);
     const selectedSeason = ref(null);
     const molabInfo = ref({});
     const weatherInfo = ref({});
     const stubMsg = ref("");
-    const lockKey = ref("cert:1:1");
+    const lockKey = ref("草案升正互斥:1:1");
     const compareVarietyId = ref(null);
     const compareResult = ref(null);
     const matrixRows = ref([]);
@@ -87,6 +88,9 @@ createApp({
       locks.value = (await api.get("/api/locks")).items;
       audits.value = (await api.get("/api/audit/logs")).items;
       history.value = (await api.get("/api/audit/history")).items;
+      if (selectedSeason.value) {
+        certShadows.value = (await api.get(`/api/audit/cert_shadows?season_id=${selectedSeason.value}`)).items;
+      }
       molabInfo.value = await api.get("/api/stubs/molecular_lab/");
       weatherInfo.value = await api.get("/api/stubs/weather_station/");
       if (selectedSeason.value) await loadSeasonBoard();
@@ -164,14 +168,23 @@ createApp({
       } catch (e) { flashErr(e); }
     }
     async function promoteCert() {
+      const key = `草案升正互斥:${certForm.value.season_id}:${certForm.value.variety_id}`;
       try {
-        await api.post("/api/certificates/promote", {
+        await api.post("/api/locks/acquire", { lock_key: key, ttl_seconds: 300 });
+      } catch (e) { flashErr(e); return; }
+      try {
+        const r = await api.post("/api/certificates/promote", {
           season_id: certForm.value.season_id,
           variety_id: certForm.value.variety_id,
         });
-        flashOk("草案已升正");
+        flashOk(`草案已升正消影：${r.cert_no}（消影 ${r.removed_drafts} 行）`);
         certificates.value = (await api.get("/api/certificates")).items;
+        overview.value = await api.get("/api/dashboard/overview");
       } catch (e) { flashErr(e); }
+      finally {
+        try { await api.post("/api/locks/release", { lock_key: key }); } catch { /* 未持锁则忽略 */ }
+        locks.value = (await api.get("/api/locks")).items;
+      }
     }
     async function acquireLock() {
       try {
@@ -256,7 +269,7 @@ createApp({
     return {
       TABS, authed, user, tab, flash, flashErrFlag, canDispatch,
       overview, seasons, varieties, plots, traits, phenotypes, dusList, certificates,
-      locks, audits, history, seasonBoard, selectedSeason, molabInfo, weatherInfo, stubMsg,
+      locks, audits, history, certShadows, seasonBoard, selectedSeason, molabInfo, weatherInfo, stubMsg,
       lockKey, compareVarietyId, compareResult, matrixRows, coverageRows, fieldbook, readyQueue,
       loginForm, seasonForm, phenoForm, dusForm, certForm,
       doLogin, logout, refreshAll, loadPlots, loadPheno, loadSeasonBoard, formatMap, formatMeans,
